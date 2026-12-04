@@ -142,6 +142,27 @@
     og.gain.setValueAtTime(.3,t);og.gain.exponentialRampToValueAtTime(.001,t+.9);
     o.connect(og);og.connect(actx.destination);o.start();o.stop(t+.95);}
 
+  /* ---- user scream sample (falls back to synth) ---- */
+  var screamBuf=null;
+  function loadScream(){
+    if(!actx) return;
+    fetch("scream.mp3").then(function(r){return r.arrayBuffer()})
+      .then(function(b){return actx.decodeAudioData(b)})
+      .then(function(buf){screamBuf=buf})
+      .catch(function(){});
+  }
+  function playScream(){
+    if(screamBuf&&actx){
+      try{
+        var s=actx.createBufferSource(); s.buffer=screamBuf;
+        var g=actx.createGain(); g.gain.value=1.0;
+        s.connect(g); g.connect(actx.destination); s.start();
+        return;
+      }catch(e){}
+    }
+    screech();
+  }
+
   /* ---- title flicker ---- */
   var titles=["⚠ НЕ ЗАКРЫВАЙ","он здесь","не оборачивайся","████ ███","ОБЕРНИСЬ","⛔ не уходи","смотри"];
   function startTitle(){var i=0;clearInterval(titleTimer);
@@ -164,7 +185,7 @@
 
   /* ---- sequence ---- */
   function start(){
-    initAudio();goFullscreen();startTitle();
+    initAudio();loadScream();goFullscreen();startTitle();
     hide(gate);show(suspense);
     drone();
     var lines=["...","ты один?","сзади кто-то есть","не оборачивайся","ОБЕРНИСЬ"];
@@ -184,7 +205,7 @@
   }
   function boom(){
     hide(suspense);show(scare);
-    screech();vib([300,60,200,60,400]);
+    playScream();vib([300,60,200,60,400]);
     scare.classList.add("shake");
     requestAnimationFrame(function(){scare.classList.add("boom")});
     setTimeout(function(){scare.classList.remove("shake","boom");hide(scare);playVideo();},1800);
