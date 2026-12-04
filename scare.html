@@ -82,16 +82,14 @@
   </div>
 
   <div id="reveal" class="layer">
-    <div class="big">😂</div>
-    <h1>ПРАНК!</h1>
-    <p>Кент, это была шутка. Всё ок, ты не в опасности.</p>
-    <button class="go" id="goBtn">Ладно, видео</button>
+    <div class="big">▶</div>
+    <button class="go" id="goBtn">Смотреть</button>
   </div>
 
   <div id="done" class="layer">
-    <div class="big">🙂</div>
-    <h2>Это был пранк</h2>
-    <p>Можешь закрывать. Ничего не случилось.</p>
+    <div class="big">✓</div>
+    <h2>Готово</h2>
+    <p>Можно закрывать.</p>
     <button class="close" id="closeBtn">Закрыть</button>
   </div>
 
@@ -175,7 +173,7 @@
     clearInterval(titleTimer);
     titleTimer=setInterval(function(){ document.title=scaryTitles[i%scaryTitles.length]; i++; }, 700);
   }
-  function stopTitleFlicker(){ clearInterval(titleTimer); document.title="ПРАНК"; }
+  function stopTitleFlicker(){ clearInterval(titleTimer); document.title="▶"; }
 
   /* ---- prank sequence ---- */
   function start(){
