@@ -10,50 +10,33 @@
   *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
   html,body{width:100%;height:100%;overflow:hidden;background:#000;position:fixed;inset:0;touch-action:none}
   .layer{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;background:#000}
-  #suspense,#scare,#done{display:none}
+  #suspense,#done{display:none}
   video{width:100%;height:100%;object-fit:contain;background:#000}
 
-  /* ---- gate: just a dim play, no words ---- */
-  #gate{z-index:40;background:radial-gradient(circle at 50% 45%,#0a0606 0%,#000 72%)}
-  #gate .tri{width:96px;height:96px;border:none;background:transparent;position:relative;
-    animation:breathe 2.6s ease-in-out infinite;opacity:1;
-    filter:drop-shadow(0 0 18px rgba(255,255,255,.35))}
-  #gate .tri::after{content:"";position:absolute;left:30px;top:22px;border-style:solid;
-    border-width:26px 0 26px 42px;border-color:transparent transparent transparent #f2eded}
-  @keyframes breathe{0%,100%{opacity:.55;transform:scale(1)}50%{opacity:1;transform:scale(1.08)}}
-
-  /* ---- suspense ---- */
-  #suspense{z-index:35;background:#000;overflow:hidden}
-  #suspense .txt{position:absolute;top:22%;left:0;right:0;text-align:center;
-    color:#6b5a5a;font:600 16px/1.6 -apple-system,Segoe UI,Roboto,sans-serif;
-    letter-spacing:1px;opacity:0;transition:opacity .5s ease;text-shadow:0 0 18px #000}
-  #suspense .txt.on{opacity:.9}
-  #eyes{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) scale(.55);
-    display:flex;gap:58px;opacity:0;transition:opacity 1.6s ease,transform 6s ease-in}
-  #eyes.on{opacity:1}
-  #eyes.charge{transform:translate(-50%,-50%) scale(2.6)}
-  #eyes .eye{width:34px;height:16px;border-radius:50%;background:radial-gradient(circle,#ff2a2a 0%,#7a0000 55%,#1a0000 100%);
-    box-shadow:0 0 26px 8px rgba(200,0,0,.55);animation:blink 4.4s infinite}
-  @keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.05)}}
-  #vignette{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,transparent 30%,rgba(0,0,0,.95) 100%)}
-
-  /* ---- scare ---- */
-  #scare{z-index:45;background:#000;overflow:hidden}
-  #scare .red{position:absolute;inset:0;background:#5e0000;opacity:0}
-  #scare.boom .red{animation:flash .55s ease-out forwards}
-  @keyframes flash{0%{opacity:0}25%{opacity:.6}100%{opacity:0}}
-  #scare .face{width:min(80vw,80vh);height:min(80vw,80vh);opacity:0;transform:scale(.15);
-    object-fit:cover;display:block;filter:contrast(1.08) saturate(1.1)}
-  #scare.boom .face{animation:slam .55s cubic-bezier(.2,.9,.3,1.4) forwards}
-  @keyframes slam{0%{opacity:0;transform:scale(.15) rotate(-6deg)}
-    55%{opacity:1;transform:scale(1.18) rotate(2deg)}
-    100%{opacity:1;transform:scale(1.05) rotate(0)}}
-  #scare.shake{animation:shk .3s linear 4}
-  @keyframes shk{0%,100%{transform:translate(0,0)}25%{transform:translate(-10px,5px)}
-    50%{transform:translate(9px,-6px)}75%{transform:translate(-6px,-4px)}}
+  /* ---- screamer ---- */
+  #scare{z-index:50;background:#000;overflow:hidden}
+  #scare .red{position:absolute;inset:0;background:#6e0000;opacity:0}
+  #scare.boom .red{animation:flash .5s ease-out forwards}
+  @keyframes flash{0%{opacity:0}22%{opacity:.7}100%{opacity:0}}
+  #scare .face{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+    opacity:0;transform:scale(1.6) rotate(-3deg);filter:contrast(1.18) saturate(1.15) brightness(1.05)}
+  #scare.boom .face{animation:slam .42s cubic-bezier(.15,.9,.25,1.5) forwards, jitter .12s steps(2) 6}
+  @keyframes slam{0%{opacity:0;transform:scale(1.6) rotate(-3deg)}
+    55%{opacity:1;transform:scale(1.02) rotate(1.5deg)}
+    100%{opacity:1;transform:scale(1.06) rotate(0)}}
+  @keyframes jitter{0%{transform:scale(1.06) translate(0,0)}
+    50%{transform:scale(1.08) translate(2px,-2px)}
+    100%{transform:scale(1.06) translate(-2px,1px)}}
+  #scare.shake{animation:shk .28s linear 6}
+  @keyframes shk{0%,100%{transform:translate(0,0)}25%{transform:translate(-11px,6px)}
+    50%{transform:translate(10px,-7px)}75%{transform:translate(-7px,-5px)}}
+  #scare .vig{position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(circle at 50% 45%,transparent 45%,rgba(0,0,0,.85) 100%)}
+  /* quick cut-in: a single hard blink, not a strobe */
+  #scare.cut .face{animation:none;opacity:0}
 
   /* ---- end ---- */
-  #done{z-index:47;background:#000;gap:22px;text-align:center;padding:0 30px}
+  #done{z-index:47;gap:22px;text-align:center;padding:0 30px}
   #done .q{color:#7a1a1a;font:700 20px/1.4 -apple-system,Segoe UI,Roboto,sans-serif;
     letter-spacing:1px;opacity:0;transition:opacity 1.2s ease}
   #done .q.on{opacity:1}
@@ -73,17 +56,10 @@
 
   <video id="v" src="video.mp4" playsinline webkit-playsinline preload="auto" style="display:none"></video>
 
-  <div id="gate" class="layer"><button class="tri" id="startBtn" aria-label="play"></button></div>
-
-  <div id="suspense" class="layer">
-    <div id="eyes"><div class="eye"></div><div class="eye"></div></div>
-    <div class="txt" id="suspTxt"></div>
-    <div id="vignette"></div>
-  </div>
-
   <div id="scare" class="layer">
     <div class="red"></div>
     <img class="face" src="face.jpg?v=2" alt="">
+    <div class="vig"></div>
   </div>
 
   <div id="done" class="layer">
@@ -96,13 +72,12 @@
 <script>
 (function(){
   "use strict";
-  var v=document.getElementById("v"),gate=document.getElementById("gate"),startBtn=document.getElementById("startBtn"),
-      suspense=document.getElementById("suspense"),suspTxt=document.getElementById("suspTxt"),
-      eyes=document.getElementById("eyes"),scare=document.getElementById("scare"),
+  var v=document.getElementById("v"),scare=document.getElementById("scare"),
       done=document.getElementById("done"),doneQ=document.getElementById("doneQ"),
       closeBtn=document.getElementById("closeBtn"),nudge=document.getElementById("nudge");
 
   var locked=false,finished=false,actx=null,nudgeT=null,wakeLock=null,titleTimer=null;
+  var screamed=false;
 
   function showNudge(m){if(m)nudge.textContent=m;nudge.classList.add("show");
     clearTimeout(nudgeT);nudgeT=setTimeout(function(){nudge.classList.remove("show")},1500);}
@@ -117,56 +92,38 @@
 
   /* ---- audio ---- */
   function initAudio(){if(actx)return;try{actx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
-  function drone(){if(!actx)return;var t=actx.currentTime;
-    var o=actx.createOscillator(),g=actx.createGain();o.type="sine";
-    o.frequency.setValueAtTime(48,t);o.frequency.linearRampToValueAtTime(70,t+7);
-    g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(.18,t+6);
-    o.connect(g);g.connect(actx.destination);o.start();o.stop(t+7.2);
-    var o2=actx.createOscillator(),g2=actx.createGain();o2.type="triangle";
-    o2.frequency.setValueAtTime(110,t);o2.frequency.linearRampToValueAtTime(118,t+7);
-    g2.gain.setValueAtTime(.001,t);g2.gain.linearRampToValueAtTime(.05,t+6);
-    o2.connect(g2);g2.connect(actx.destination);o2.start();o2.stop(t+7.2);}
+  function resumeAudio(){try{if(actx&&actx.state==="suspended")actx.resume()}catch(e){}}
   function thump(){if(!actx)return;var t=actx.currentTime,o=actx.createOscillator(),g=actx.createGain();
-    o.frequency.setValueAtTime(64,t);o.frequency.exponentialRampToValueAtTime(38,t+.16);
-    g.gain.setValueAtTime(.6,t);g.gain.exponentialRampToValueAtTime(.001,t+.2);
+    o.frequency.setValueAtTime(70,t);o.frequency.exponentialRampToValueAtTime(36,t+.16);
+    g.gain.setValueAtTime(.7,t);g.gain.exponentialRampToValueAtTime(.001,t+.2);
     o.connect(g);g.connect(actx.destination);o.start();o.stop(t+.22);}
-  function screech(){if(!actx)return;var t=actx.currentTime,dur=1.1;
+  function synthScreech(){if(!actx)return;var t=actx.currentTime,dur=1.1;
     var buf=actx.createBuffer(1,actx.sampleRate*dur,actx.sampleRate),d=buf.getChannelData(0);
     for(var i=0;i<d.length;i++){d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,1.4);}
     var src=actx.createBufferSource();src.buffer=buf;
     var hp=actx.createBiquadFilter();hp.type="highpass";hp.frequency.value=250;
     var g=actx.createGain();g.gain.setValueAtTime(1,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
-    src.connect(hp);hp.connect(g);g.connect(actx.destination);src.start();
-    var o=actx.createOscillator(),og=actx.createGain();o.type="sawtooth";
-    o.frequency.setValueAtTime(300,t);o.frequency.exponentialRampToValueAtTime(1400,t+.5);
-    og.gain.setValueAtTime(.3,t);og.gain.exponentialRampToValueAtTime(.001,t+.9);
-    o.connect(og);og.connect(actx.destination);o.start();o.stop(t+.95);}
+    src.connect(hp);hp.connect(g);g.connect(actx.destination);src.start();}
 
-  /* ---- user scream sample (falls back to synth) ---- */
   var screamBuf=null;
-  function loadScream(){
-    if(!actx) return;
+  function loadScream(){if(!actx)return;
     fetch("scream2.mp3").then(function(r){return r.arrayBuffer()})
       .then(function(b){return actx.decodeAudioData(b)})
-      .then(function(buf){screamBuf=buf})
-      .catch(function(){});
-  }
+      .then(function(buf){screamBuf=buf}).catch(function(){});}
   function playScream(){
-    if(screamBuf&&actx){
-      try{
-        var s=actx.createBufferSource(); s.buffer=screamBuf;
-        var g=actx.createGain(); g.gain.value=1.0;
-        s.connect(g); g.connect(actx.destination); s.start();
-        return;
-      }catch(e){}
-    }
-    screech();
+    resumeAudio();
+    if(screamBuf&&actx){try{
+      var s=actx.createBufferSource();s.buffer=screamBuf;
+      var g=actx.createGain();g.gain.value=1.0;
+      s.connect(g);g.connect(actx.destination);s.start();return;
+    }catch(e){}}
+    synthScreech();
   }
 
   /* ---- title flicker ---- */
   var titles=["⚠ НЕ ЗАКРЫВАЙ","он здесь","не оборачивайся","████ ███","ОБЕРНИСЬ","⛔ не уходи","смотри"];
   function startTitle(){var i=0;clearInterval(titleTimer);
-    titleTimer=setInterval(function(){document.title=titles[i%titles.length];i++;},650);}
+    titleTimer=setInterval(function(){document.title=titles[i%titles.length];i++;},600);}
   function stopTitle(){clearInterval(titleTimer);document.title="▶";}
 
   /* ---- exit traps ---- */
@@ -183,32 +140,20 @@
   function releaseAwake(){try{if(wakeLock){wakeLock.release();wakeLock=null}}catch(e){}}
   function lock(){locked=true;finished=false;trap();trap();keepAwake();}
 
-  /* ---- sequence ---- */
-  function start(){
-    initAudio();loadScream();goFullscreen();startTitle();
-    hide(gate);show(suspense);
-    drone();
-    var lines=["...","ты один?","сзади кто-то есть","не оборачивайся","ОБЕРНИСЬ"];
-    var i=0;
-    setTimeout(function(){eyes.classList.add("on");},900);
-    (function step(){
-      if(i>=lines.length){charge();return;}
-      suspTxt.textContent=lines[i];suspTxt.classList.remove("on");void suspTxt.offsetWidth;suspTxt.classList.add("on");
-      if(i>=1)thump();
-      i++;setTimeout(step,i<3?1500:1200);
-    })();
-  }
-  function charge(){
-    eyes.classList.add("charge");
-    vib([20,40,20,40,20]);
-    setTimeout(boom,1400);
-  }
+  /* ---- instant screamer ---- */
   function boom(){
-    hide(suspense);show(scare);
-    playScream();vib([300,60,200,60,400]);
+    if(screamed) return; screamed=true;
+    startTitle();
+    show(scare);
     scare.classList.add("shake");
     requestAnimationFrame(function(){scare.classList.add("boom")});
-    setTimeout(function(){scare.classList.remove("shake","boom");hide(scare);playVideo();},1800);
+    playScream();
+    vib([400,70,300,70,500]);
+    setTimeout(function(){
+      scare.classList.remove("shake","boom","cut");
+      hide(scare);
+      playVideo();
+    },1900);
   }
 
   function playVideo(){
@@ -227,7 +172,29 @@
     try{if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen()}catch(e){}
   }
 
-  startBtn.addEventListener("click",start,{once:true});
+  /* ---- fire immediately on entry ---- */
+  function boot(){
+    initAudio();
+    loadScream();
+    startTitle();
+    /* go now; audio may be blocked until first touch — arm that too */
+    setTimeout(boom, 220);
+  }
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",boot);
+  else boot();
+
+  /* first touch: unlock audio + fullscreen + replay the scream if it was silent */
+  function armOnFirstTouch(){
+    goFullscreen();resumeAudio();
+    if(screamed){ playScream(); }   /* blast again on the tap */
+  }
+  document.addEventListener("touchstart",function h(e){
+    armOnFirstTouch();
+  },{once:true,passive:true});
+  document.addEventListener("click",function h(){
+    armOnFirstTouch();
+  },{once:true});
+
   v.addEventListener("ended",unlock);
   v.addEventListener("error",function(){if(locked)unlock()});
   closeBtn.addEventListener("click",function(){unlock();try{history.go(-2)}catch(e){}setTimeout(function(){window.close()},50)});
