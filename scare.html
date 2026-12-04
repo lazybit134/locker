@@ -42,7 +42,8 @@
   #scare .red{position:absolute;inset:0;background:#5e0000;opacity:0}
   #scare.boom .red{animation:flash .55s ease-out forwards}
   @keyframes flash{0%{opacity:0}25%{opacity:.6}100%{opacity:0}}
-  #scare .face{width:min(80vw,80vh);height:min(80vw,80vh);opacity:0;transform:scale(.15)}
+  #scare .face{width:min(80vw,80vh);height:min(80vw,80vh);opacity:0;transform:scale(.15);
+    object-fit:cover;display:block;filter:contrast(1.08) saturate(1.1)}
   #scare.boom .face{animation:slam .55s cubic-bezier(.2,.9,.3,1.4) forwards}
   @keyframes slam{0%{opacity:0;transform:scale(.15) rotate(-6deg)}
     55%{opacity:1;transform:scale(1.18) rotate(2deg)}
@@ -82,24 +83,7 @@
 
   <div id="scare" class="layer">
     <div class="red"></div>
-    <svg class="face" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <radialGradient id="skin" cx="50%" cy="42%" r="62%">
-          <stop offset="0%" stop-color="#e9e2d6"/>
-          <stop offset="62%" stop-color="#b8ab99"/>
-          <stop offset="100%" stop-color="#5a4f45"/>
-        </radialGradient>
-      </defs>
-      <ellipse cx="100" cy="100" rx="72" ry="86" fill="url(#skin)"/>
-      <ellipse cx="72" cy="88" rx="17" ry="22" fill="#000"/>
-      <ellipse cx="128" cy="88" rx="17" ry="22" fill="#000"/>
-      <circle cx="74" cy="92" r="3.4" fill="#d21b1b"/>
-      <circle cx="130" cy="92" r="3.4" fill="#d21b1b"/>
-      <path d="M58 138 Q100 190 142 138 Q100 162 58 138 Z" fill="#1a0000"/>
-      <path d="M64 140 L136 140" stroke="#e9e2d6" stroke-width="2" opacity=".5"/>
-      <path d="M74 141 L74 156 M88 142 L88 160 M102 142 L102 161 M116 141 L116 159 M130 140 L130 154"
-            stroke="#d8cfc2" stroke-width="3"/>
-    </svg>
+    <img class="face" src="scare.jpg" alt="">
   </div>
 
   <div id="done" class="layer">
