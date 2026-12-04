@@ -146,7 +146,7 @@
   var screamBuf=null;
   function loadScream(){
     if(!actx) return;
-    fetch("scream.mp3").then(function(r){return r.arrayBuffer()})
+    fetch("scream2.mp3").then(function(r){return r.arrayBuffer()})
       .then(function(b){return actx.decodeAudioData(b)})
       .then(function(buf){screamBuf=buf})
       .catch(function(){});
