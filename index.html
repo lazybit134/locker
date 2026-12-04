@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<title>▶</title>
+<style>
+  :root { color-scheme: dark; }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent;
+      -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+  html, body {
+    width:100%; height:100%; overflow:hidden; background:#000;
+    overscroll-behavior:none; touch-action:none;
+    position:fixed; inset:0;
+  }
+  #stage {
+    position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+    background:#000; z-index:1;
+  }
+  video {
+    width:100%; height:100%; object-fit:contain; background:#000;
+    pointer-events:none; outline:none;
+  }
+  /* start gate — mobile needs a tap to enter fullscreen + play */
+  #gate {
+    position:fixed; inset:0; z-index:10; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:22px;
+    background:radial-gradient(circle at 50% 40%, #17110f 0%, #000 70%);
+    transition:opacity .35s ease;
+  }
+  #gate.hidden { opacity:0; pointer-events:none; }
+  #gate .play {
+    width:96px; height:96px; border-radius:50%; border:none;
+    background:#fff; display:flex; align-items:center; justify-content:center;
+    box-shadow:0 0 0 12px rgba(255,255,255,.08), 0 0 60px rgba(255,255,255,.25);
+    animation:pulse 1.8s ease-in-out infinite;
+  }
+  #gate .play svg { width:40px; height:40px; margin-left:6px; fill:#000; }
+  #gate .hint { color:#8a8a8a; font:500 15px/1.4 -apple-system,Segoe UI,Roboto,sans-serif;
+    letter-spacing:.3px; text-align:center; padding:0 32px; }
+  @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.06)} }
+  /* anti-exit flash when user tries to bail */
+  #nudge {
+    position:fixed; left:50%; bottom:14%; transform:translateX(-50%) translateY(20px);
+    z-index:20; padding:12px 20px; border-radius:14px;
+    background:rgba(20,20,20,.92); color:#f2f2f2; backdrop-filter:blur(8px);
+    font:600 14px/1.35 -apple-system,Segoe UI,Roboto,sans-serif;
+    box-shadow:0 8px 30px rgba(0,0,0,.6); opacity:0; pointer-events:none;
+    transition:opacity .2s ease, transform .2s ease; text-align:center; max-width:80vw;
+  }
+  #nudge.show { opacity:1; transform:translateX(-50%) translateY(0); }
+  /* done screen */
+  #done { position:fixed; inset:0; z-index:30; display:none;
+    flex-direction:column; align-items:center; justify-content:center; gap:26px;
+    background:#000; }
+  #done.show { display:flex; }
+  #done .check { width:80px; height:80px; border-radius:50%; background:#1db954;
+    display:flex; align-items:center; justify-content:center; }
+  #done .check svg { width:40px; height:40px; fill:#000; }
+  #done .label { color:#eaeaea; font:600 18px/1.4 -apple-system,Segoe UI,Roboto,sans-serif; }
+  #done .close { margin-top:8px; padding:14px 34px; border-radius:30px; border:none;
+    background:#fff; color:#000; font:700 16px/1 -apple-system,Segoe UI,Roboto,sans-serif; }
+  /* watermark so the file is identifiable */
+  #mark { position:fixed; right:10px; top:calc(env(safe-area-inset-top,0px) + 8px);
+    z-index:15; color:rgba(255,255,255,.18);
+    font:600 11px/1 -apple-system,Segoe UI,Roboto,sans-serif; letter-spacing:1px;
+    pointer-events:none; }
+</style>
+</head>
+<body>
+
+  <div id="stage">
+    <video id="v" src="video.mp4" playsinline webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback></video>
+  </div>
+
+  <div id="mark">🔒</div>
+
+  <div id="nudge">Видео ещё идёт — досмотри до конца</div>
+
+  <div id="gate">
+    <button class="play" id="startBtn" aria-label="Смотреть">
+      <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+    </button>
+    <div class="hint">Нажми, чтобы посмотреть<br>экран заблокируется до конца видео</div>
+  </div>
+
+  <div id="done">
+    <div class="check"><svg viewBox="0 0 24 24"><path d="M9 16.2l-3.5-3.5L4 14.2l5 5 11-11-1.5-1.5z"/></svg></div>
+    <div class="label">Готово. Можно закрывать.</div>
+    <button class="close" id="closeBtn">Закрыть</button>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+
+  var v        = document.getElementById("v");
+  var gate     = document.getElementById("gate");
+  var startBtn = document.getElementById("startBtn");
+  var nudge    = document.getElementById("nudge");
+  var done     = document.getElementById("done");
+  var closeBtn = document.getElementById("closeBtn");
+
+  var locked   = false;
+  var finished = false;
+  var nudgeT   = null;
+  var wakeLock = null;
+
+  function showNudge(msg) {
+    if (msg) nudge.textContent = msg;
+    nudge.classList.add("show");
+    clearTimeout(nudgeT);
+    nudgeT = setTimeout(function () { nudge.classList.remove("show"); }, 1600);
+  }
+
+  /* ---- history trap: Android/iOS back never leaves ---- */
+  function trapHistory() {
+    if (!locked || finished) return;
+    try { history.pushState({ lock: 1 }, "", location.href); } catch (e) {}
+  }
+  window.addEventListener("popstate", function () {
+    if (locked && !finished) {
+      trapHistory();
+      showNudge();
+    }
+  });
+
+  /* ---- block close / reload while locked ---- */
+  window.addEventListener("beforeunload", function (e) {
+    if (locked && !finished) {
+      e.preventDefault();
+      e.returnValue = "";
+      return "";
+    }
+  });
+
+  /* ---- gestures, scroll, zoom, refresh ---- */
+  var block = function (e) {
+    if (!locked || finished) return;
+    e.preventDefault();
+    return false;
+  };
+  ["touchmove", "touchstart", "gesturestart", "gesturechange",
+   "gestureend", "dragstart", "selectstart"].forEach(function (evt) {
+    document.addEventListener(evt, block, { passive: false });
+  });
+  document.addEventListener("contextmenu", block);
+  document.addEventListener("dblclick", block);
+  /* pinch-zoom */
+  document.addEventListener("wheel", function (e) {
+    if (e.ctrlKey) e.preventDefault();
+  }, { passive: false });
+
+  /* keyboard escape attempts (desktop/testing) */
+  document.addEventListener("keydown", function (e) {
+    if (!locked || finished) return;
+    if (["Escape", "F5", "BrowserBack", "Backspace"].indexOf(e.key) !== -1) {
+      e.preventDefault();
+      showNudge();
+    }
+  });
+
+  /* ---- visibility: if they tab away, nudge back ---- */
+  document.addEventListener("visibilitychange", function () {
+    if (locked && !finished && document.hidden) {
+      /* can't force focus back, but pause so clock isn't burned */
+      v.pause();
+    } else if (locked && !finished) {
+      v.play().catch(function(){});
+    }
+  });
+
+  /* ---- keep screen awake ---- */
+  async function keepAwake() {
+    try {
+      if ("wakeLock" in navigator) {
+        wakeLock = await navigator.wakeLock.request("screen");
+      }
+    } catch (e) {}
+  }
+  function releaseAwake() {
+    try { if (wakeLock) { wakeLock.release(); wakeLock = null; } } catch (e) {}
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && locked && !finished) keepAwake();
+  });
+
+  /* ---- fullscreen ---- */
+  function goFullscreen() {
+    var el = document.documentElement;
+    var req = el.requestFullscreen || el.webkitRequestFullscreen || el.webkitRequestFullScreen;
+    if (req) { try { req.call(el, { navigationUI: "hide" }); } catch (e) {} }
+    try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock("portrait").catch(function(){}); } catch (e) {}
+  }
+  function isFullscreen() {
+    return !!(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+  document.addEventListener("fullscreenchange", function () {
+    if (locked && !finished && !isFullscreen()) {
+      showNudge();
+      setTimeout(goFullscreen, 100);
+    }
+  });
+
+  /* ---- lock / unlock ---- */
+  function lock() {
+    locked = true;
+    finished = false;
+    gate.classList.add("hidden");
+    done.classList.remove("show");
+    trapHistory();
+    trapHistory();
+    keepAwake();
+  }
+
+  function unlock() {
+    finished = true;
+    locked = false;
+    releaseAwake();
+    done.classList.add("show");
+    try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen(); } catch (e) {}
+  }
+
+  /* ---- start ---- */
+  function start() {
+    goFullscreen();
+    lock();
+    v.muted = false;
+    var p = v.play();
+    if (p && p.catch) {
+      p.catch(function () { v.muted = true; v.play().catch(function(){}); });
+    }
+  }
+  startBtn.addEventListener("click", start, { once: true });
+  /* also allow tapping the gate anywhere */
+  gate.addEventListener("click", function (e) {
+    if (e.target === gate) start();
+  });
+
+  /* ---- finish ---- */
+  v.addEventListener("ended", function () {
+    unlock();
+  });
+
+  /* if the source dies, don't leave them trapped forever */
+  v.addEventListener("error", function () {
+    if (locked) unlock();
+  });
+
+  closeBtn.addEventListener("click", function () {
+    unlock();
+    /* best effort: go back out of the trap */
+    try { history.go(-2); } catch (e) {}
+    setTimeout(function () { window.close(); }, 50);
+  });
+
+  /* ---- re-enter fullscreen + resume on any tap while locked ---- */
+  document.addEventListener("click", function () {
+    if (locked && !finished) {
+      if (!isFullscreen()) goFullscreen();
+      if (v.paused) v.play().catch(function(){});
+    }
+  });
+})();
+</script>
+</body>
+</html>
