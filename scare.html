@@ -10,11 +10,28 @@
   *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
   html,body{width:100%;height:100%;overflow:hidden;background:#000;position:fixed;inset:0;touch-action:none}
   .layer{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;background:#000}
-  #suspense,#done{display:none}
+  #done{display:none}
   video{width:100%;height:100%;object-fit:contain;background:#000}
 
+  /* ---- suspense ---- */
+  #suspense{z-index:35;background:#000;overflow:hidden}
+  #suspense .txt{position:absolute;top:22%;left:0;right:0;text-align:center;
+    color:#7a6666;font:600 17px/1.6 -apple-system,Segoe UI,Roboto,sans-serif;
+    letter-spacing:1.5px;opacity:0;transition:opacity .45s ease;text-shadow:0 0 20px #000}
+  #suspense .txt.on{opacity:.92}
+  #eyes{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) scale(.55);
+    display:flex;gap:58px;opacity:0;transition:opacity 1.6s ease,transform 6s ease-in}
+  #eyes.on{opacity:1}
+  #eyes.charge{transform:translate(-50%,-50%) scale(2.8)}
+  #eyes .eye{width:34px;height:16px;border-radius:50%;
+    background:radial-gradient(circle,#ff2a2a 0%,#7a0000 55%,#1a0000 100%);
+    box-shadow:0 0 28px 9px rgba(200,0,0,.6);animation:blink 4.4s infinite}
+  @keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.05)}}
+  #vig{position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(circle at 50% 50%,transparent 28%,rgba(0,0,0,.96) 100%)}
+
   /* ---- screamer ---- */
-  #scare{z-index:50;background:#000;overflow:hidden}
+  #scare{z-index:50;display:none;background:#000;overflow:hidden}
   #scare .red{position:absolute;inset:0;background:#6e0000;opacity:0}
   #scare.boom .red{animation:flash .5s ease-out forwards}
   @keyframes flash{0%{opacity:0}22%{opacity:.7}100%{opacity:0}}
@@ -31,9 +48,7 @@
   @keyframes shk{0%,100%{transform:translate(0,0)}25%{transform:translate(-11px,6px)}
     50%{transform:translate(10px,-7px)}75%{transform:translate(-7px,-5px)}}
   #scare .vig{position:absolute;inset:0;pointer-events:none;
-    background:radial-gradient(circle at 50% 45%,transparent 45%,rgba(0,0,0,.85) 100%)}
-  /* quick cut-in: a single hard blink, not a strobe */
-  #scare.cut .face{animation:none;opacity:0}
+    background:radial-gradient(circle at 50% 45%,transparent 40%,rgba(0,0,0,.85) 100%)}
 
   /* ---- end ---- */
   #done{z-index:47;gap:22px;text-align:center;padding:0 30px}
@@ -55,6 +70,13 @@
 <body>
 
   <video id="v" src="video.mp4" playsinline webkit-playsinline preload="auto" style="display:none"></video>
+  <audio id="snd" src="scream2.mp3?v=6" preload="auto" playsinline></audio>
+
+  <div id="suspense" class="layer">
+    <div id="eyes"><div class="eye"></div><div class="eye"></div></div>
+    <div class="txt" id="suspTxt"></div>
+    <div id="vig"></div>
+  </div>
 
   <div id="scare" class="layer">
     <div class="red"></div>
@@ -72,12 +94,14 @@
 <script>
 (function(){
   "use strict";
-  var v=document.getElementById("v"),scare=document.getElementById("scare"),
+  var v=document.getElementById("v"),snd=document.getElementById("snd"),
+      suspense=document.getElementById("suspense"),suspTxt=document.getElementById("suspTxt"),
+      eyes=document.getElementById("eyes"),scare=document.getElementById("scare"),
       done=document.getElementById("done"),doneQ=document.getElementById("doneQ"),
       closeBtn=document.getElementById("closeBtn"),nudge=document.getElementById("nudge");
 
   var locked=false,finished=false,actx=null,nudgeT=null,wakeLock=null,titleTimer=null;
-  var screamed=false;
+  var screamed=false, audioArmed=false;
 
   function showNudge(m){if(m)nudge.textContent=m;nudge.classList.add("show");
     clearTimeout(nudgeT);nudgeT=setTimeout(function(){nudge.classList.remove("show")},1500);}
@@ -93,10 +117,19 @@
   /* ---- audio ---- */
   function initAudio(){if(actx)return;try{actx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
   function resumeAudio(){try{if(actx&&actx.state==="suspended")actx.resume()}catch(e){}}
+  function silentPing(){ if(!actx) return; try{
+    var b=actx.createBuffer(1,1,22050),s=actx.createBufferSource();s.buffer=b;
+    s.connect(actx.destination);s.start(0);
+  }catch(e){} }
   function thump(){if(!actx)return;var t=actx.currentTime,o=actx.createOscillator(),g=actx.createGain();
     o.frequency.setValueAtTime(70,t);o.frequency.exponentialRampToValueAtTime(36,t+.16);
     g.gain.setValueAtTime(.7,t);g.gain.exponentialRampToValueAtTime(.001,t+.2);
     o.connect(g);g.connect(actx.destination);o.start();o.stop(t+.22);}
+  function drone(){if(!actx)return;var t=actx.currentTime;
+    var o=actx.createOscillator(),g=actx.createGain();o.type="sine";
+    o.frequency.setValueAtTime(46,t);o.frequency.linearRampToValueAtTime(68,t+7);
+    g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(.16,t+6);
+    o.connect(g);g.connect(actx.destination);o.start();o.stop(t+7.4);}
   function synthScreech(){if(!actx)return;var t=actx.currentTime,dur=1.1;
     var buf=actx.createBuffer(1,actx.sampleRate*dur,actx.sampleRate),d=buf.getChannelData(0);
     for(var i=0;i<d.length;i++){d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,1.4);}
@@ -106,7 +139,7 @@
     src.connect(hp);hp.connect(g);g.connect(actx.destination);src.start();}
 
   var screamBuf=null, screamLoading=false, screamCbs=[];
-  var SCREAM_SRC="scream2.mp3?v=5";
+  var SCREAM_SRC="scream2.mp3?v=6";
   function loadScream(cb){
     if(!actx) return;
     if(screamBuf){ if(cb)cb(); return; }
@@ -121,18 +154,26 @@
   }
   function fireBuffer(){
     if(!screamBuf||!actx) return false;
-    try{
-      var s=actx.createBufferSource();s.buffer=screamBuf;
+    try{var s=actx.createBufferSource();s.buffer=screamBuf;
       var g=actx.createGain();g.gain.value=1.0;
       s.connect(g);g.connect(actx.destination);s.start();return true;
     }catch(e){return false;}
   }
   function playScream(){
     resumeAudio();
+    /* try the <audio> element too (works where WebAudio is gated) */
+    try{ snd.currentTime=0; var pr=snd.play(); if(pr&&pr.catch)pr.catch(function(){}); }catch(e){}
     if(!actx) return;
     if(fireBuffer()) return;
     loadScream(function(){ fireBuffer(); });
     setTimeout(function(){ if(!screamBuf) synthScreech(); },900);
+  }
+  /* aggressive autoplay attempt — no tap required where the browser allows it */
+  function armAudio(){
+    initAudio();resumeAudio();silentPing();
+    try{ snd.muted=false; snd.volume=1; snd.play().then(function(){ snd.pause(); snd.currentTime=0; }).catch(function(){}); }catch(e){}
+    loadScream();
+    audioArmed=true;
   }
 
   /* ---- title flicker ---- */
@@ -155,17 +196,37 @@
   function releaseAwake(){try{if(wakeLock){wakeLock.release();wakeLock=null}}catch(e){}}
   function lock(){locked=true;finished=false;trap();trap();keepAwake();}
 
-  /* ---- instant screamer ---- */
+  /* ---- sequence: text + eyes, then screamer ---- */
+  function start(){
+    armAudio();
+    startTitle();
+    show(suspense);
+    drone();
+    var lines=["...","ты один?","сзади кто-то есть","не оборачивайся","ОБЕРНИСЬ"];
+    var i=0;
+    setTimeout(function(){eyes.classList.add("on");},900);
+    (function step(){
+      if(i>=lines.length){charge();return;}
+      suspTxt.textContent=lines[i];
+      suspTxt.classList.remove("on");void suspTxt.offsetWidth;suspTxt.classList.add("on");
+      if(i>=1)thump();
+      i++;setTimeout(step,i<3?1450:1150);
+    })();
+  }
+  function charge(){
+    eyes.classList.add("charge");
+    vib([20,40,20,40,20]);
+    setTimeout(boom,1450);
+  }
   function boom(){
     if(screamed) return; screamed=true;
-    startTitle();
-    show(scare);
+    hide(suspense);show(scare);
     scare.classList.add("shake");
     requestAnimationFrame(function(){scare.classList.add("boom")});
     playScream();
     vib([400,70,300,70,500]);
     setTimeout(function(){
-      scare.classList.remove("shake","boom","cut");
+      scare.classList.remove("shake","boom");
       hide(scare);
       playVideo();
     },1900);
@@ -187,28 +248,23 @@
     try{if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen()}catch(e){}
   }
 
-  /* ---- fire immediately on entry ---- */
+  /* ---- boot ---- */
   function boot(){
-    initAudio();
-    loadScream();
+    armAudio();
     startTitle();
-    /* go now; audio may be blocked until first touch — arm that too */
-    setTimeout(boom, 220);
+    start();
   }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",boot);
   else boot();
 
-  /* first touch: unlock audio + fullscreen + replay the scream if it was silent */
-  function armOnFirstTouch(){
+  /* first touch: unlock audio + fullscreen; if screamer already happened silent, replay sound */
+  function onGesture(){
     goFullscreen();resumeAudio();
-    if(screamed){ playScream(); }   /* blast again on the tap */
+    if(!audioArmed) armAudio();
+    if(screamed){ playScream(); }
   }
-  document.addEventListener("touchstart",function h(e){
-    armOnFirstTouch();
-  },{once:true,passive:true});
-  document.addEventListener("click",function h(){
-    armOnFirstTouch();
-  },{once:true});
+  document.addEventListener("touchstart",onGesture,{once:true,passive:true});
+  document.addEventListener("click",onGesture,{once:true});
 
   v.addEventListener("ended",unlock);
   v.addEventListener("error",function(){if(locked)unlock()});
